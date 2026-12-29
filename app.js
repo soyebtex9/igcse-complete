@@ -87,12 +87,21 @@ function viewHome(){
   const hour=new Date().getHours();
   const greet=hour<12?'Good morning ☀️':hour<17?'Good afternoon 🌤️':'Good evening 🌙';
   const ordered=list.slice().sort((a,b)=>(b.compulsory?1:0)-(a.compulsory?1:0));
-  const act=(href,cls,ic,title,sub)=>'<a class="act '+cls+'" href="'+href+'"><span class="aic">'+ic+'</span><b>'+title+'</b><span>'+sub+'</span></a>';
-  app.innerHTML='<div class="hero"><h2>'+greet+'</h2>'
+  const act=(href,cls,ic,title,sub)=>'<a class="act '+cls+'" href="'+href+'"><span class="aic">'+ic+'</span><span class="atxt"><b>'+title+'</b><span>'+sub+'</span></span><span class="ago">›</span></a>';
+  const CHEERS=['তুমি পারবে! 💪 One chapter today, champion tomorrow.','ছোট ছোট পদক্ষেপেই বড় জয় 🏆 Keep going!','আজ একটু পড়লেই কাল সহজ হবে 🌈 You\'ve got this!','ভুল হলেও থামো না 🚀 Mistakes mean you are learning.','নিজের গতিতে এগিয়ে যাও 🐢➡️🦁 Slow and steady wins!','প্রতিদিন একটু practice = পরীক্ষায় আত্মবিশ্বাস ⭐','জ্ঞানই শক্তি 📚 Knowledge is your superpower!'];
+  const cheer=CHEERS[Math.floor(Date.now()/86400000)%CHEERS.length];
+  const level=1+Math.floor(done/5),xpInLevel=done%5;
+  const owl='<svg class="mascot" viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="68" rx="38" ry="42" fill="#f59e0b"/><ellipse cx="60" cy="80" rx="24" ry="28" fill="#fff7ed"/><circle cx="44" cy="52" r="15" fill="#fff"/><circle cx="76" cy="52" r="15" fill="#fff"/><circle cx="44" cy="54" r="7" fill="#16233f"/><circle cx="76" cy="54" r="7" fill="#16233f"/><circle cx="47" cy="51" r="2.5" fill="#fff"/><circle cx="79" cy="51" r="2.5" fill="#fff"/><path d="M52 66 L68 66 L60 76 Z" fill="#ea580c"/><path d="M28 34 L42 22 L46 38 Z" fill="#d97706"/><path d="M92 34 L78 22 L74 38 Z" fill="#d97706"/><rect x="34" y="6" width="52" height="9" rx="3" fill="#16233f" transform="rotate(-6 60 10)"/><rect x="82" y="10" width="4" height="18" rx="2" fill="#fbbf24"/><circle cx="84" cy="31" r="5" fill="#fbbf24"/><path d="M24 78 Q10 88 22 100 Q32 92 32 82Z" fill="#d97706"/><path d="M96 78 Q110 88 98 100 Q88 92 88 82Z" fill="#d97706"/></svg>';
+  app.innerHTML='<div class="hero"><span class="blob b1"></span><span class="blob b2"></span><span class="star s1">✦</span><span class="star s2">✦</span><span class="star s3">★</span>'
+    +'<div class="herotop"><div class="herotxt"><h2>'+greet+'</h2>'
     +'<p>Class '+S.profile.cls+' · What do you want to do today?<br>আজ কী করতে চাও? নিচ থেকে বেছে নাও 👇</p>'
-    +'<div class="chips"><span class="chip">⭐ <b>'+pct+'%</b> done · '+done+'/'+tot+' chapters</span>'
-    +'<span class="chip">⏳ <b>'+(days===null?'—':days)+'</b> days to exam</span>'
-    +'<span class="chip">🎴 <b>'+S.practice.known+'/'+S.practice.seen+'</b> cards known</span></div></div>'
+    +'<p class="cheer">'+cheer+'</p></div>'+owl+'</div>'
+    +'<div class="xpwrap"><div class="xplabel"><span>🏅 Level '+level+'</span><span>'+done+'/'+tot+' chapters · '+pct+'%</span></div>'
+    +'<div class="xpbar"><i style="width:'+pct+'%"></i></div>'
+    +'<div class="xpsub">'+(done>=tot&&tot?'🎉 সব chapter শেষ! তুমি সত্যিকারের champion!':'⭐ আর '+(5-xpInLevel)+'টা chapter শেষ করলেই Level '+(level+1)+'!')+'</div></div>'
+    +'<div class="chips"><span class="chip">⏳ <b>'+(days===null?'—':days)+'</b> days to exam · পরীক্ষার বাকি</span>'
+    +'<span class="chip">🎴 <b>'+S.practice.known+'/'+S.practice.seen+'</b> cards known</span>'
+    +'<span class="chip">🧪 <b>'+Object.keys(S.modelResults).length+'</b> model tests tried</span></div></div>'
     +(target?'<div class="card continue"><h3>▶️ Continue where you left off · যেখানে থেমেছিলে</h3>'
       +'<p style="font-size:17px;margin:6px 0"><b>'+subjIcon(target.slug)+' '+esc(bySlug[target.slug].name)+' — Chapter '+target.n+': '+esc(chapterMeta(target.slug,target.n).title)+'</b></p>'
       +'<p class="muted" style="margin:4px 0 12px">'+esc(target.why)+'</p>'
@@ -100,8 +109,8 @@ function viewHome(){
       +'<a class="btn ghost" href="#/model/'+target.slug+'/chapter/'+target.n+'">🧪 Test myself</a></p></div>'
       :'<div class="card empty">🎉 All your chapters are done! Keep sharp with practice and model tests.</div>')
     +'<h3 class="secttl">🎯 Choose what to do <span class="bn">· কী করবে বেছে নাও</span></h3><div class="actions">'
-    +act('#/subjects','blue','📚','Learn a chapter','Book, notes & video · বই ও নোট')
-    +act('#/model','purple','🧪','Model test','Chapter & full paper · মডেল টেস্ট')
+    +act('#/subjects','blue wide','📚','Learn a chapter','Book, notes & video · বই, নোট ও ভিডিও')
+    +act('#/model','purple wide','🧪','Model test','Chapter & full paper · মডেল টেস্ট দাও')
     +act('#/practice','amber','🎴','Practice cards','Quick Q&A flashcards · ঝটপট অনুশীলন')
     +act('#/mock','pink','📝','Mock exam','Timed exam practice · সময় ধরে পরীক্ষা')
     +act('#/search','cyan','🔍','Search anything','Find any topic fast · খুঁজে বের করো')
@@ -116,8 +125,8 @@ function viewHome(){
 function subjectCard(s){
   const done=s.chapters.filter(c=>S.done[s.slug+':'+c.n]).length;
   const pct=s.chapters.length?Math.round(done/s.chapters.length*100):0;
-  return '<div class="card subject" style="--sc:'+s.colour+'" onclick="location.hash=\'#/subject/'+s.slug+'\'"><div class="subjhead">'
-    +'<div class="dot" style="background:'+s.colour+'">'+subjIcon(s.slug)+'</div>'
+  return '<div class="card subject" style="--sc:'+s.colour+'" onclick="location.hash=\'#/subject/'+s.slug+'\'"><div class="subjband"></div><div class="subjhead">'
+    +'<div class="dot">'+subjIcon(s.slug)+'</div>'
     +'<div style="flex:1;min-width:0"><b style="font-size:16.5px">'+esc(s.name)+'</b><br><span class="bn">'
     +s.code+' · '+s.chapters.length+' chapters'+(s.compulsory?' · ⭐ compulsory':'')+'</span></div>'
     +'<div class="ring" style="background:conic-gradient('+s.colour+' '+pct+'%,#e6edf9 0)"><span style="background:var(--card);width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center">'+pct+'%</span></div></div>'
