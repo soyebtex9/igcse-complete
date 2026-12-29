@@ -139,11 +139,13 @@ async function viewChapter(slug,n,tab){
   const data=await loadSubject(slug).catch(()=>null);
   if(!data){app.innerHTML='<div class="card empty">Could not load content.</div>';return;}
   const ch=data.chapters[n-1],key=slug+':'+n,done=!!S.done[key];
-  const tabs=[['book','📖 Book'],['notes','🗒️ Notes'],['qa','❓ Q&A ('+ch.qa.length+')'],['exam','📝 Exam ('+ch.exam.length+')']];
+  const vids=ch.tutorials||[];
+  const tabs=[['book','📖 Book'],['notes','🗒️ Notes'],['qa','❓ Q&A ('+ch.qa.length+')'],['exam','📝 Exam ('+ch.exam.length+')'],['video','▶️ Video'+(vids.length?' ('+vids.length+')':'')]];
   let body='';
   if(tab==='book')body='<div class="md">'+md(ch.book)+'</div>';
   else if(tab==='notes')body='<div class="md">'+md(ch.notes)+'</div>'+(ch.concepts?'<hr><h3>Key concepts &amp; terms</h3><div class="md">'+md(ch.concepts)+'</div>':'');
   else if(tab==='qa')body=ch.qa.length?ch.qa.map((it,i)=>qaCard(it,i)).join(''):'<div class="empty">No Q&amp;A parsed for this chapter yet.</div>';
+  else if(tab==='video')body=vids.length?'<p class="muted">YouTube tutorial for this chapter · এই অধ্যায়ের ভিডিও টিউটোরিয়াল (internet লাগবে)</p>'+vids.map(v=>'<div class="qa"><a href="https://www.youtube.com/watch?v='+encodeURIComponent(v.id)+'" target="_blank" rel="noopener"><img src="https://img.youtube.com/vi/'+encodeURIComponent(v.id)+'/hqdefault.jpg" alt="" style="width:100%;max-width:480px;border-radius:10px;display:block" loading="lazy" onerror="this.style.display=\'none\'"></a><p><b>'+esc(v.title)+'</b><br><span class="muted">'+esc(v.channel)+' · YouTube</span></p><a class="btn" href="https://www.youtube.com/watch?v='+encodeURIComponent(v.id)+'" target="_blank" rel="noopener">▶️ Watch on YouTube · ভিডিও দেখো</a></div>').join(''):'<div class="empty">No verified video tutorial found for this chapter yet. · এই অধ্যায়ের যাচাই করা ভিডিও এখনো পাওয়া যায়নি।</div>';
   else body=ch.exam.length?'<p class="muted">Original exam-style questions with model answers. Try first, then reveal. নিজে চেষ্টা করে তারপর উত্তর দেখো।</p>'+ch.exam.map((it,i)=>qaCard(it,i)).join(''):'<div class="empty">No exam questions for this chapter yet.</div>';
   app.innerHTML='<p><a href="#/subject/'+slug+'">← '+esc(s.name)+'</a></p>'
     +'<h2>Chapter '+n+': '+esc(ch.title)+'</h2>'
