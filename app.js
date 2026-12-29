@@ -7,8 +7,9 @@ const KEY='igcse-study-v1';
 let S=load();
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function fresh(){return{profile:null,done:{},weak:{},practice:{seen:0,known:0},mocks:[],planMinutes:60};}
+function fresh(){return{profile:null,done:{},weak:{},practice:{seen:0,known:0},mocks:[],modelResults:{},planMinutes:60};}
 if(!S)S=fresh();
+S.modelResults=S.modelResults||{};
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const md=s=>window.md2html(s||'');
@@ -31,7 +32,7 @@ function daysToExam(){const d=examDate();if(!d)return null;return Math.ceil((d-n
 function weakList(){return Object.keys(S.weak).filter(k=>S.weak[k]>0).sort((a,b)=>S.weak[b]-S.weak[a]);}
 function chapterMeta(slug,n){const s=bySlug[slug];return s?s.chapters.find(c=>c.n===n):null;}
 
-const NAV=[['#/','🏠','Home'],['#/subjects','📚','Subjects'],['#/practice','🃏','Practice'],['#/mock','📝','Mock'],['#/plan','🗓️','Plan'],['#/progress','📈','Progress'],['#/resources','🔗','Resources']];
+const NAV=[['#/','🏠','Home'],['#/subjects','📚','Subjects'],['#/practice','🃏','Practice'],['#/mock','📝','Mock'],['#/model','🧪','Model Tests'],['#/plan','🗓️','Plan'],['#/progress','📈','Progress'],['#/resources','🔗','Resources']];
 function renderNav(){
   const h=location.hash||'#/';
   const html=NAV.map(n=>'<a href="'+n[0]+'" class="'+(h===n[0]||(n[0]!=='#/'&&h.startsWith(n[0]))?'on':'')+'"><span class="ic">'+n[1]+'</span>'+n[2]+'</a>').join('');
@@ -325,6 +326,143 @@ function submitMock(){
   window.scrollTo(0,0);
 }
 
+/* ---------- Model tests (chapterwise + subjectwise) ---------- */
+let modelState=null,modelTimer=null;
+function modelScoreBadge(key){
+  const r=S.modelResults[key];
+  return r?'<span class="tag">best '+r.score+' / '+r.total+' · '+r.attempts+' attempt'+(r.attempts>1?'s':'')+'</span>':'';
+}
+async function viewModel(slug,kind,num){
+  clearInterval(modelTimer);
+  if(!slug){
+    const list=chosen().length?chosen():INDEX;
+    app.innerHTML='<h2>Model Tests · মডেল টেস্ট</h2>'
+      +'<p class="muted">Separate model tests for final exam preparation: one test per chapter plus 3 full subject papers. '
+      +'Original questions with mark schemes — answers stay hidden until you submit. ফাইনাল পরীক্ষার প্রস্তুতির জন্য আলাদা মডেল টেস্ট।</p>'
+      +'<div class="grid">'+list.map(s=>'<div class="card subject" onclick="location.hash=\'#/model/'+s.slug+'\'">'
+        +'<div class="subjhead"><div class="dot" style="background:'+s.colour+'">'+esc(s.code.slice(0,2))+'</div>'
+        +'<div><b>'+esc(s.name)+'</b> <span class="tag grey">'+s.code+'</span><br><span class="bn">'
+        +(s.modelChapterTests||0)+' chapter tests · '+((s.modelPapers||[]).length)+' full papers</span></div></div></div>').join('')+'</div>'
+      +(list.length<INDEX.length?'<p class="muted">Showing your chosen subjects. <a href="#/settings">Change subjects</a></p>':'');
+    return;
+  }
+  const s=bySlug[slug];if(!s){app.innerHTML='<div class="card empty">Subject not found.</div>';return;}
+  app.innerHTML='<p class="muted">Loading model tests…</p>';
+  const data=await loadSubject(slug).catch(()=>null);
+  if(!data){app.innerHTML='<div class="card empty">Could not load content.</div>';return;}
+  if(kind==='chapter'||kind==='paper'){
+    const test=kind==='chapter'?(data.chapters[+num-1]||{}).modelTest:(data.modelPapers||[])[+num-1];
+    if(!test){app.innerHTML='<div class="card empty">Model test not found.</div>';return;}
+    startModelTest(slug,kind,+num,test);
+    return;
+  }
+  app.innerHTML='<p><a href="#/model">← Model Tests</a></p>'
+    +'<h2>'+esc(s.name)+' <span class="tag grey">'+s.code+'</span> — Model Tests</h2>'
+    +'<div class="card"><h3 style="margin-top:0">📄 Subjectwise full papers · বিষয়ভিত্তিক পূর্ণ পেপার</h3>'
+    +(data.modelPapers||[]).map((p,i)=>'<div class="chrow" onclick="location.hash=\'#/model/'+slug+'/paper/'+(i+1)+'\'">'
+      +'<div class="chnum">P'+(i+1)+'</div><div style="flex:1"><b>'+esc(p.title.replace(/^Model Paper \d+ — /,''))+'</b>'
+      +'<br><span class="bn">'+p.questions.length+' questions · '+p.totalMarks+' marks · '+p.time+' minutes</span> '
+      +modelScoreBadge(slug+':paper:'+(i+1))+'</div><span>›</span></div>').join('')+'</div>'
+    +'<div class="card"><h3 style="margin-top:0">📑 Chapterwise tests · অধ্যায়ভিত্তিক টেস্ট</h3>'
+    +data.chapters.map(ch=>ch.modelTest?'<div class="chrow" onclick="location.hash=\'#/model/'+slug+'/chapter/'+ch.n+'\'">'
+      +'<div class="chnum">'+ch.n+'</div><div style="flex:1"><b>Chapter '+ch.n+': '+esc(ch.title)+'</b>'
+      +'<br><span class="bn">'+ch.modelTest.questions.length+' questions · '+ch.modelTest.totalMarks+' marks · '+ch.modelTest.time+' minutes</span> '
+      +modelScoreBadge(slug+':chapter:'+ch.n)
+      +(S.weak[slug+':'+ch.n]?'<span class="tag red">weak ×'+S.weak[slug+':'+ch.n]+'</span>':'')+'</div><span>›</span></div>':'').join('')
+    +'</div>';
+}
+function startModelTest(slug,kind,num,test){
+  modelState={slug,kind,num,test,answers:{},mcq:{},marks:{},ends:Date.now()+test.time*60000,submitted:false};
+  const st=modelState;
+  app.innerHTML='<p><a href="#/model/'+slug+'">← '+esc(bySlug[slug].name)+' model tests</a></p>'
+    +'<h2>'+esc(test.title)+'</h2>'
+    +'<div class="card"><div class="row"><div class="timer" id="mtTimer"></div>'
+    +'<span class="bn">'+test.questions.length+' questions · '+test.totalMarks+' marks · '+test.time+' minutes · answers hidden until submit</span>'
+    +'<button class="btn warn" id="mtSubmit">Submit · জমা দাও</button></div></div>'
+    +(test.preamble?'<div class="card md">'+md(test.preamble)+'</div>':'')
+    +test.questions.map((q,i)=>{
+      let input='';
+      if(q.options&&q.options.length){
+        input='<div>'+q.options.map((o,oi)=>'<label class="check"><input type="radio" name="mtq'+i+'" value="'+oi+'"><span><b>'+'ABCD'[oi]+'.</b> '+esc(o)+'</span></label>').join('')+'</div>';
+      }else{
+        input='<textarea rows="'+(q.marks>=5?5:3)+'" data-i="'+i+'" placeholder="Write your answer here…"></textarea>';
+      }
+      return '<div class="qa"><p class="bn">Q'+q.n+' · '+esc(q.type)+' · '+q.marks+' mark'+(q.marks>1?'s':'')+'</p>'
+        +'<div class="q md">'+md(q.q)+'</div>'+input+'</div>';
+    }).join('')
+    +'<div class="card"><button class="btn warn" id="mtSubmit2" style="width:100%">Submit &amp; see mark scheme · জমা দিয়ে উত্তর দেখো</button></div>';
+  app.querySelectorAll('textarea').forEach(t=>t.oninput=()=>{st.answers[t.dataset.i]=t.value;});
+  app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>{st.mcq[+r.name.slice(3)]=+r.value;});
+  const tick=()=>{const left=Math.max(0,st.ends-Date.now());const el=document.getElementById('mtTimer');
+    if(!el){clearInterval(modelTimer);return;}
+    const m=Math.floor(left/60000),sec=Math.floor(left%60000/1000);
+    el.textContent='⏱ '+m+':'+String(sec).padStart(2,'0');el.classList.toggle('low',left<120000);
+    if(left<=0){clearInterval(modelTimer);submitModelTest();}};
+  tick();clearInterval(modelTimer);modelTimer=setInterval(tick,1000);
+  document.getElementById('mtSubmit').onclick=document.getElementById('mtSubmit2').onclick=()=>{clearInterval(modelTimer);submitModelTest();};
+}
+function submitModelTest(){
+  const st=modelState;if(!st||st.submitted)return;st.submitted=true;
+  const test=st.test;
+  let mcqScore=0,mcqTotal=0;
+  const rows=test.questions.map((q,i)=>{
+    const key=test.answers[i]||'';
+    const isMcq=q.options&&q.options.length;
+    let auto='';
+    if(isMcq){
+      mcqTotal+=q.marks;
+      const km=key.match(/\*\*Answer:\s*([A-D])\*\*/i)||key.match(/Answer:\s*([A-D])\b/i);
+      const correct=km?'ABCD'.indexOf(km[1].toUpperCase()):-1;
+      const picked=st.mcq[i];
+      const ok=picked!==undefined&&picked===correct;
+      if(ok)mcqScore+=q.marks;
+      st.marks[i]=ok?q.marks:0;
+      auto='<p>'+(picked===undefined?'<span class="tag red">not answered</span>'
+        :ok?'<span class="tag">✓ correct</span>':'<span class="tag red">✗ you chose '+'ABCD'[picked]+'</span>')
+        +(correct>=0?' <b>Correct answer: '+'ABCD'[correct]+'</b>':'')+'</p>';
+    }
+    return '<div class="qa"><p class="bn">Q'+q.n+' · '+esc(q.type)+' · '+q.marks+' mark'+(q.marks>1?'s':'')+'</p>'
+      +'<div class="q md">'+md(q.q)+'</div>'
+      +(isMcq?'':'<p><b>Your answer:</b> '+(st.answers[i]?esc(st.answers[i]):'<span class="muted">(blank)</span>')+'</p>')
+      +auto
+      +'<div class="a md"><b>Mark scheme / model answer</b>'+md(key)+'</div>'
+      +(isMcq?'':'<div class="seg markseg" data-i="'+i+'"><button data-v="1">Full '+q.marks+' ✓</button><button data-v="0.5">Partial '+(q.marks/2)+'</button><button data-v="0">Missed 0 ✗</button><button data-v="skip">Not chosen (choice Q)</button></div>')
+      +'</div>';
+  }).join('');
+  app.innerHTML='<h2>'+esc(test.title)+' — Marking</h2>'
+    +'<div class="card"><p class="muted">MCQ auto-checked: <b>'+mcqScore+' / '+mcqTotal+'</b>. '
+    +'For written answers, self-mark honestly against the mark scheme — never fake-auto-marked. সৎভাবে নম্বর দাও।</p></div>'
+    +rows
+    +'<div class="card"><button class="btn" id="mtFinish" style="width:100%">Finish &amp; save score</button><p class="bn" id="mtWarn"></p></div>';
+  app.querySelectorAll('.markseg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const i=+seg.dataset.i;st.marks[i]=b.dataset.v==='skip'?0:test.questions[i].marks*(+b.dataset.v);
+    seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+  }));
+  document.getElementById('mtFinish').onclick=()=>{
+    const unmarked=test.questions.filter((q,i)=>st.marks[i]===undefined).length;
+    if(unmarked){document.getElementById('mtWarn').textContent='Mark every written question first ('+unmarked+' left).';return;}
+    const score=Math.round(Object.values(st.marks).reduce((a,b)=>a+b,0)*2)/2;
+    const key=st.slug+':'+st.kind+':'+st.num;
+    const prev=S.modelResults[key];
+    S.modelResults[key]={score:prev?Math.max(prev.score,score):score,last:score,total:test.totalMarks,
+      attempts:(prev?prev.attempts:0)+1,date:new Date().toISOString().slice(0,10)};
+    if(st.kind==='chapter'&&score<test.totalMarks*0.5){
+      const wk=st.slug+':'+st.num;S.weak[wk]=(S.weak[wk]||0)+1;
+    }
+    save();
+    const pct=test.totalMarks?Math.round(score/test.totalMarks*100):0;
+    app.innerHTML='<div class="card empty"><div class="bigpct">'+score+' / '+test.totalMarks+'</div>'
+      +'<p><b>'+pct+'%</b> · '+esc(test.title)+'<br>Score saved.'
+      +(st.kind==='chapter'&&score<test.totalMarks*0.5?' This chapter was added to your weak list — revise and retry.':'')+'</p>'
+      +'<a class="btn" href="#/model/'+st.slug+'">More model tests</a> '
+      +'<a class="btn ghost" href="#/model/'+st.slug+'/'+st.kind+'/'+st.num+'">Retry this test</a> '
+      +(st.kind==='chapter'?'<a class="btn ghost" href="#/chapter/'+st.slug+'/'+st.num+'/notes">Revise chapter</a>':'')
+      +'</div>';
+    window.scrollTo(0,0);
+  };
+  window.scrollTo(0,0);
+}
+
 /* ---------- Revision plan ---------- */
 function viewPlan(){
   const list=chosen(),days=daysToExam();
@@ -371,6 +509,10 @@ function viewProgress(){
     +(weak.length?weak.map(k=>{const[slug,n]=k.split(':');return '<p><a href="#/chapter/'+slug+'/'+n+'/notes">'+esc(bySlug[slug].name)+' Ch '+n+': '+esc(chapterMeta(slug,+n).title)+'</a> <span class="tag red">×'+S.weak[k]+'</span> '
       +'<button class="btn small ghost clearWeak" data-k="'+k+'">Clear</button></p>';}).join('')
       :'<p class="muted">No weak chapters recorded yet. They appear when you mark practice cards "Don\'t know" or miss mock questions.</p>')+'</div>'
+    +'<div class="card"><h3>Model tests · মডেল টেস্ট</h3>'
+    +(Object.keys(S.modelResults).length?Object.keys(S.modelResults).sort().map(k=>{const r=S.modelResults[k];const p=k.split(':');
+      return '<p>'+esc(bySlug[p[0]]?bySlug[p[0]].name:p[0])+' · '+(p[1]==='paper'?'Paper '+p[2]:'Chapter '+p[2])+' — best <b>'+r.score+' / '+r.total+'</b> · '+r.attempts+' attempt'+(r.attempts>1?'s':'')+' · '+esc(r.date)+'</p>';}).join('')
+      :'<p class="muted">No model tests yet. <a href="#/model">Take a chapterwise or subjectwise model test</a>.</p>')+'</div>'
     +'<div class="card"><h3>Mock history</h3>'
     +(S.mocks.length?S.mocks.slice().reverse().map(m=>'<p>'+esc(m.date)+' · '+esc(bySlug[m.slug]?bySlug[m.slug].name:m.slug)+' — <b>'+m.score+' / '+m.total+'</b></p>').join('')
       :'<p class="muted">No mocks yet. <a href="#/mock">Take your first mock</a>.</p>')+'</div>';
@@ -417,6 +559,7 @@ function route(){
     case 'search':viewSearch();break;
     case 'practice':viewPractice(parts[1],parts[2]);break;
     case 'mock':viewMock(parts[1]);break;
+    case 'model':viewModel(parts[1],parts[2],parts[3]);break;
     case 'plan':viewPlan();break;
     case 'progress':viewProgress();break;
     case 'resources':viewResources();break;
