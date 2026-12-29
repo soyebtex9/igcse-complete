@@ -31,12 +31,15 @@ function examDate(){if(!S.profile)return null;const p=S.profile;return new Date(
 function daysToExam(){const d=examDate();if(!d)return null;return Math.ceil((d-new Date())/86400000);}
 function weakList(){return Object.keys(S.weak).filter(k=>S.weak[k]>0).sort((a,b)=>S.weak[b]-S.weak[a]);}
 function chapterMeta(slug,n){const s=bySlug[slug];return s?s.chapters.find(c=>c.n===n):null;}
+const SUBJ_ICON={'english-esl-0510':'🗣️','bengali-3204':'🇧🇩','mathematics-0580':'➗','additional-mathematics-0606':'📐','physics-0625':'⚛️','chemistry-0620':'🧪','biology-0610':'🌿','ict-0417':'💻','business-studies-0450':'💼','economics-0455':'📊','accounting-0452':'🧮','bangladesh-studies-7094':'🏞️'};
+const subjIcon=slug=>SUBJ_ICON[slug]||'📘';
 
-const NAV=[['#/','🏠','Home'],['#/subjects','📚','Subjects'],['#/practice','🃏','Practice'],['#/mock','📝','Mock'],['#/model','🧪','Model Tests'],['#/plan','🗓️','Plan'],['#/progress','📈','Progress'],['#/resources','🔗','Resources']];
+const NAV=[['#/','🏠','Home'],['#/subjects','📚','Subjects'],['#/practice','🃏','Practice'],['#/mock','📝','Mock'],['#/model','🧪','Tests'],['#/plan','🗓️','Plan'],['#/progress','📈','Progress'],['#/resources','🔗','Resources']];
 function renderNav(){
   const h=location.hash||'#/';
   const html=NAV.map(n=>'<a href="'+n[0]+'" class="'+(h===n[0]||(n[0]!=='#/'&&h.startsWith(n[0]))?'on':'')+'"><span class="ic">'+n[1]+'</span>'+n[2]+'</a>').join('');
-  document.getElementById('bottomNav').innerHTML=html;
+  const BOTTOM=['#/','#/subjects','#/model','#/practice','#/progress'];
+  document.getElementById('bottomNav').innerHTML=NAV.filter(n=>BOTTOM.includes(n[0])).map(n=>'<a href="'+n[0]+'" class="'+(h===n[0]||(n[0]!=='#/'&&h.startsWith(n[0]))?'on':'')+'"><span class="ic">'+n[1]+'</span>'+n[2]+'</a>').join('');
   document.getElementById('sideNav').innerHTML=NAV.map(n=>'<a href="'+n[0]+'" class="'+(h===n[0]||(n[0]!=='#/'&&h.startsWith(n[0]))?'on':'')+'">'+n[1]+' '+n[2]+'</a>').join('')
     +'<a href="#/settings">⚙️ Settings</a>';
 }
@@ -79,32 +82,46 @@ function viewHome(){
   const pct=tot?Math.round(done/tot*100):0,days=daysToExam();
   let target=null;
   const weak=weakList();
-  if(weak.length){const[slug,n]=weak[0].split(':');target={slug,n:+n,why:'Weak chapter — revise this first · দুর্বল অধ্যায়'};}
-  if(!target)for(const s of list){const c=s.chapters.find(c=>!S.done[s.slug+':'+c.n]);if(c){target={slug:s.slug,n:c.n,why:'Next unfinished chapter'};break;}}
-  const lastMock=S.mocks[S.mocks.length-1];
-  app.innerHTML='<h2>আসসালামু আলাইকুম 👋 Class '+S.profile.cls+'</h2>'
-    +'<div class="card"><div class="kpi">'
-    +'<div><b>'+pct+'%</b><span class="bn">chapters done<br>'+done+' / '+tot+'</span></div>'
-    +'<div><b>'+(days===null?'—':days)+'</b><span class="bn">days to exam<br>'+(S.profile.session==='may'?'May/June':'Oct/Nov')+' '+S.profile.year+'</span></div>'
-    +'<div><b>'+S.practice.known+'/'+S.practice.seen+'</b><span class="bn">practice cards<br>known</span></div>'
-    +'</div><div class="bar"><i style="width:'+pct+'%"></i></div>'
-    +'<p class="bn">Progress counts chapters you mark done. Nothing is invented — পড়লেই progress বাড়বে।</p></div>'
-    +(target?'<div class="card"><h3>🎯 Today\'s target · আজকের লক্ষ্য</h3><p class="muted">'+esc(target.why)+'</p>'
-      +'<p><b>'+esc(bySlug[target.slug].name)+' — Chapter '+target.n+': '+esc(chapterMeta(target.slug,target.n).title)+'</b></p>'
-      +'<a class="btn" href="#/chapter/'+target.slug+'/'+target.n+'/notes">Open chapter</a> '
-      +'<a class="btn ghost" href="#/practice/'+target.slug+'/'+target.n+'">Practice Q&amp;A</a></div>'
-      :'<div class="card empty">🎉 All chosen chapters are marked done. Use Practice and Mock to stay sharp.</div>')
-    +(lastMock?'<div class="card"><h3>📝 Last mock</h3><p>'+esc(bySlug[lastMock.slug].name)+' — self-marked <b>'+lastMock.score+' / '+lastMock.total+'</b> on '+esc(lastMock.date)+'</p><a class="btn ghost" href="#/mock">Take another mock</a></div>':'')
-    +'<h3>My subjects · আমার বিষয়</h3><div class="grid">'+list.map(subjectCard).join('')+'</div>';
+  if(weak.length){const[slug,n]=weak[0].split(':');target={slug,n:+n,why:'This chapter needs a little more practice · দুর্বল অধ্যায়, আগে এটা'};}
+  if(!target)for(const s of list){const c=s.chapters.find(c=>!S.done[s.slug+':'+c.n]);if(c){target={slug:s.slug,n:c.n,why:'Your next chapter to learn · পরের অধ্যায়'};break;}}
+  const hour=new Date().getHours();
+  const greet=hour<12?'Good morning ☀️':hour<17?'Good afternoon 🌤️':'Good evening 🌙';
+  const ordered=list.slice().sort((a,b)=>(b.compulsory?1:0)-(a.compulsory?1:0));
+  const act=(href,cls,ic,title,sub)=>'<a class="act '+cls+'" href="'+href+'"><span class="aic">'+ic+'</span><b>'+title+'</b><span>'+sub+'</span></a>';
+  app.innerHTML='<div class="hero"><h2>'+greet+'</h2>'
+    +'<p>Class '+S.profile.cls+' · What do you want to do today?<br>আজ কী করতে চাও? নিচ থেকে বেছে নাও 👇</p>'
+    +'<div class="chips"><span class="chip">⭐ <b>'+pct+'%</b> done · '+done+'/'+tot+' chapters</span>'
+    +'<span class="chip">⏳ <b>'+(days===null?'—':days)+'</b> days to exam</span>'
+    +'<span class="chip">🎴 <b>'+S.practice.known+'/'+S.practice.seen+'</b> cards known</span></div></div>'
+    +(target?'<div class="card continue"><h3>▶️ Continue where you left off · যেখানে থেমেছিলে</h3>'
+      +'<p style="font-size:17px;margin:6px 0"><b>'+subjIcon(target.slug)+' '+esc(bySlug[target.slug].name)+' — Chapter '+target.n+': '+esc(chapterMeta(target.slug,target.n).title)+'</b></p>'
+      +'<p class="muted" style="margin:4px 0 12px">'+esc(target.why)+'</p>'
+      +'<p class="row"><a class="btn" href="#/chapter/'+target.slug+'/'+target.n+'/notes">📖 Start learning</a>'
+      +'<a class="btn ghost" href="#/model/'+target.slug+'/chapter/'+target.n+'">🧪 Test myself</a></p></div>'
+      :'<div class="card empty">🎉 All your chapters are done! Keep sharp with practice and model tests.</div>')
+    +'<h3 class="secttl">🎯 Choose what to do <span class="bn">· কী করবে বেছে নাও</span></h3><div class="actions">'
+    +act('#/subjects','blue','📚','Learn a chapter','Book, notes & video · বই ও নোট')
+    +act('#/model','purple','🧪','Model test','Chapter & full paper · মডেল টেস্ট')
+    +act('#/practice','amber','🎴','Practice cards','Quick Q&A flashcards · ঝটপট অনুশীলন')
+    +act('#/mock','pink','📝','Mock exam','Timed exam practice · সময় ধরে পরীক্ষা')
+    +act('#/search','cyan','🔍','Search anything','Find any topic fast · খুঁজে বের করো')
+    +act('#/plan','green','🗓️','Revision plan','What to study each day · প্রতিদিনের পরিকল্পনা')
+    +act('#/progress','orange','📈','My progress','See how far you came · তোমার অগ্রগতি')
+    +act('#/resources','rose','🔗','More resources','Past papers & links · আরো সাহায্য')
+    +'</div>'
+    +'<h3 class="secttl">📚 My subjects <span class="bn">· আমার বিষয় — tap one to open</span></h3>'
+    +'<div class="grid">'+ordered.map(subjectCard).join('')+'</div>'
+    +'<p class="bn" style="text-align:center;margin-top:16px">পড়লেই progress বাড়বে ⭐ · Exam: '+(S.profile.session==='may'?'May/June':'Oct/Nov')+' '+S.profile.year+' · <a href="#/settings">⚙️ Settings</a></p>';
 }
 function subjectCard(s){
   const done=s.chapters.filter(c=>S.done[s.slug+':'+c.n]).length;
   const pct=s.chapters.length?Math.round(done/s.chapters.length*100):0;
-  return '<div class="card subject" onclick="location.hash=\'#/subject/'+s.slug+'\'"><div class="subjhead">'
-    +'<div class="dot" style="background:'+s.colour+'">'+esc(s.code.slice(0,2))+'</div>'
-    +'<div><b>'+esc(s.name)+'</b> <span class="tag grey">'+s.code+'</span><br><span class="bn">'
-    +s.chapters.length+' chapters · '+s.qaTotal+' Q&amp;A · '+s.examTotal+' exam Qs</span></div></div>'
-    +'<div class="bar"><i style="width:'+pct+'%"></i></div><span class="bn">'+done+'/'+s.chapters.length+' chapters done ('+pct+'%)</span></div>';
+  return '<div class="card subject" style="--sc:'+s.colour+'" onclick="location.hash=\'#/subject/'+s.slug+'\'"><div class="subjhead">'
+    +'<div class="dot" style="background:'+s.colour+'">'+subjIcon(s.slug)+'</div>'
+    +'<div style="flex:1;min-width:0"><b style="font-size:16.5px">'+esc(s.name)+'</b><br><span class="bn">'
+    +s.code+' · '+s.chapters.length+' chapters'+(s.compulsory?' · ⭐ compulsory':'')+'</span></div>'
+    +'<div class="ring" style="background:conic-gradient('+s.colour+' '+pct+'%,#e6edf9 0)"><span style="background:var(--card);width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center">'+pct+'%</span></div></div>'
+    +'<div class="bar"><i style="width:'+pct+'%"></i></div><span class="bn">'+done+'/'+s.chapters.length+' chapters done · '+s.qaTotal+' Q&amp;A · tap to open ›</span></div>';
 }
 function viewSubjects(){
   app.innerHTML='<h2>All subjects · সব বিষয়</h2><p class="muted">12 subjects with complete book, notes, Q&amp;A and exam practice. '
@@ -121,7 +138,7 @@ async function viewSubject(slug){
   if(!data){app.innerHTML='<div class="card empty">Could not load content for '+esc(s.name)+'.</div>';return;}
   const done=s.chapters.filter(c=>S.done[slug+':'+c.n]).length;
   app.innerHTML='<p><a href="#/subjects">← Subjects</a></p>'
-    +'<div class="card"><div class="subjhead"><div class="dot" style="background:'+s.colour+'">'+esc(s.code.slice(0,2))+'</div>'
+    +'<div class="card" style="--sc:'+s.colour+'"><div class="subjhead"><div class="dot" style="background:'+s.colour+'">'+subjIcon(slug)+'</div>'
     +'<div><h2 style="margin:0">'+esc(s.name)+' <span class="tag grey">'+s.code+'</span></h2>'
     +'<span class="bn">'+s.chapters.length+' chapters · '+s.qaTotal+' Q&amp;A · '+s.examTotal+' exam-style questions · '+done+' done</span></div></div>'
     +(data.intro?'<details style="margin-top:12px"><summary><b>About this book · বই সম্পর্কে</b></summary><div class="md">'+md(data.intro)+'</div></details>':'')
