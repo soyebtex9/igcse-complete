@@ -122,20 +122,21 @@ function viewHome(){
     +'<div class="grid">'+ordered.map(subjectCard).join('')+'</div>'
     +'<p class="bn" style="text-align:center;margin-top:16px">পড়লেই progress বাড়বে ⭐ · Exam: '+(S.profile.session==='may'?'May/June':'Oct/Nov')+' '+S.profile.year+' · <a href="#/settings">⚙️ Settings</a></p>';
 }
-function subjectCard(s){
+function subjectCard(s,extra){
   const done=s.chapters.filter(c=>S.done[s.slug+':'+c.n]).length;
   const pct=s.chapters.length?Math.round(done/s.chapters.length*100):0;
   return '<div class="card subject" style="--sc:'+s.colour+'" onclick="location.hash=\'#/subject/'+s.slug+'\'"><div class="subjband"></div><div class="subjhead">'
     +'<div class="dot">'+subjIcon(s.slug)+'</div>'
-    +'<div style="flex:1;min-width:0"><b style="font-size:16.5px">'+esc(s.name)+'</b><br><span class="bn">'
+    +'<div class="subjmeta"><b>'+esc(s.name)+'</b><span class="bn">'
     +s.code+' · '+s.chapters.length+' chapters'+(s.compulsory?' · ⭐ compulsory':'')+'</span></div>'
-    +'<div class="ring" style="background:conic-gradient('+s.colour+' '+pct+'%,#e6edf9 0)"><span style="background:var(--card);width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center">'+pct+'%</span></div></div>'
-    +'<div class="bar"><i style="width:'+pct+'%"></i></div><span class="bn">'+done+'/'+s.chapters.length+' chapters done · '+s.qaTotal+' Q&amp;A · tap to open ›</span></div>';
+    +'<div class="ring" style="background:conic-gradient('+s.colour+' '+pct+'%,#e6edf9 0)"><span>'+pct+'%</span></div></div>'
+    +'<div class="bar"><i style="width:'+pct+'%"></i></div><span class="bn subjfoot">'+done+'/'+s.chapters.length+' chapters done · '+s.qaTotal+' Q&amp;A · tap to open ›</span>'
+    +(extra||'')+'</div>';
 }
 function viewSubjects(){
   app.innerHTML='<h2>All subjects · সব বিষয়</h2><p class="muted">12 subjects with complete book, notes, Q&amp;A and exam practice. '
     +'Your chosen subjects are marked.</p><div class="grid">'
-    +INDEX.map(s=>subjectCard(s).replace('</div></div>','')+(S.profile&&S.profile.subjects.includes(s.slug)?'<span class="tag">✓ chosen</span>':'')+'</div>').join('')
+    +INDEX.map(s=>subjectCard(s,(S.profile&&S.profile.subjects.includes(s.slug))?'<span class="tag subjtag">✓ chosen</span>':'')).join('')
     +'</div>';
 }
 
@@ -365,9 +366,9 @@ async function viewModel(slug,kind,num){
     app.innerHTML='<h2>Model Tests · মডেল টেস্ট</h2>'
       +'<p class="muted">Separate model tests for final exam preparation: one test per chapter plus 3 full subject papers. '
       +'Original questions with mark schemes — answers stay hidden until you submit. ফাইনাল পরীক্ষার প্রস্তুতির জন্য আলাদা মডেল টেস্ট।</p>'
-      +'<div class="grid">'+list.map(s=>'<div class="card subject" onclick="location.hash=\'#/model/'+s.slug+'\'">'
-        +'<div class="subjhead"><div class="dot" style="background:'+s.colour+'">'+esc(s.code.slice(0,2))+'</div>'
-        +'<div><b>'+esc(s.name)+'</b> <span class="tag grey">'+s.code+'</span><br><span class="bn">'
+      +'<div class="grid">'+list.map(s=>'<div class="card subject" style="--sc:'+s.colour+'" onclick="location.hash=\'#/model/'+s.slug+'\'"><div class="subjband"></div>'
+        +'<div class="subjhead"><div class="dot">'+subjIcon(s.slug)+'</div>'
+        +'<div class="subjmeta"><b>'+esc(s.name)+' <span class="tag grey">'+s.code+'</span></b><span class="bn">'
         +(s.modelChapterTests||0)+' chapter tests · '+((s.modelPapers||[]).length)+' full papers</span></div></div></div>').join('')+'</div>'
       +(list.length<INDEX.length?'<p class="muted">Showing your chosen subjects. <a href="#/settings">Change subjects</a></p>':'');
     return;

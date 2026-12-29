@@ -218,3 +218,24 @@ nav.side a.on{background:linear-gradient(92deg,#ede9fe,#fdf2f8);color:#6d28d9}
   nav.bottom a.on,nav.side a.on{background:linear-gradient(160deg,#312e81,#500724);color:#e9d5ff}
   .btn.ghost{color:#c4b5fd}
 }
+
+/* ===== Layout fix v3.1 (2026-12-29): no card overlap, responsive grids ===== */
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));align-items:stretch}
+.grid>.card{margin:0;height:100%}
+.subject{display:flex;flex-direction:column;gap:10px;min-width:0}
+.subjhead{min-width:0}
+.subjmeta{flex:1;min-width:0}
+.subjmeta b{display:block;font-size:16.5px;line-height:1.3;overflow-wrap:break-word}
+.subjmeta .bn{display:block;margin-top:2px}
+.ring>span{background:var(--card);width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.subject .bar{margin:0}
+.subjfoot{display:block}
+.subjtag{align-self:flex-start;margin:0}
+.actions>.act{min-width:0}
+.chrow>div{min-width:0}
+@media(max-width:480px){
+  .grid{grid-template-columns:1fr}
+  .subjmeta b{font-size:15.5px}
+  .ring{width:46px;height:46px}
+  .ring>span{width:35px;height:35px}
+}
