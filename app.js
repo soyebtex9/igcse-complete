@@ -18,7 +18,7 @@ function loadSubject(slug){
   if(window.IGCSE_DATA&&window.IGCSE_DATA[slug])return Promise.resolve(window.IGCSE_DATA[slug]);
   if(loaded[slug])return loaded[slug];
   loaded[slug]=new Promise((res,rej)=>{
-    const sc=document.createElement('script');sc.src='data/'+slug+'.js';
+    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261229c';
     sc.onload=()=>res(window.IGCSE_DATA[slug]);sc.onerror=()=>rej(new Error('Could not load '+slug));
     document.head.appendChild(sc);
   });
@@ -119,7 +119,7 @@ function viewHome(){
     +act('#/resources','rose','🔗','More resources','Past papers & links · আরো সাহায্য')
     +'</div>'
     +'<h3 class="secttl">📚 My subjects <span class="bn">· আমার বিষয় — tap one to open</span></h3>'
-    +'<div class="grid">'+ordered.map(subjectCard).join('')+'</div>'
+    +'<div class="grid">'+ordered.map(s=>subjectCard(s)).join('')+'</div>'
     +'<p class="bn" style="text-align:center;margin-top:16px">পড়লেই progress বাড়বে ⭐ · Exam: '+(S.profile.session==='may'?'May/June':'Oct/Nov')+' '+S.profile.year+' · <a href="#/settings">⚙️ Settings</a></p>';
 }
 function subjectCard(s,extra){
@@ -531,7 +531,7 @@ function viewProgress(){
     +'<p class="muted">'+done+' of '+tot+' chapters marked done across '+list.length+' chosen subjects.</p>'
     +'<p class="muted">Practice: '+S.practice.known+' known of '+S.practice.seen+' cards seen'
     +(S.practice.seen?' ('+Math.round(S.practice.known/S.practice.seen*100)+'%)':'')+'.</p></div>'
-    +'<div class="grid">'+list.map(subjectCard).join('')+'</div>'
+    +'<div class="grid">'+list.map(s=>subjectCard(s)).join('')+'</div>'
     +'<div class="card"><h3>Weak chapters · দুর্বল অধ্যায়</h3>'
     +(weak.length?weak.map(k=>{const[slug,n]=k.split(':');return '<p><a href="#/chapter/'+slug+'/'+n+'/notes">'+esc(bySlug[slug].name)+' Ch '+n+': '+esc(chapterMeta(slug,+n).title)+'</a> <span class="tag red">×'+S.weak[k]+'</span> '
       +'<button class="btn small ghost clearWeak" data-k="'+k+'">Clear</button></p>';}).join('')

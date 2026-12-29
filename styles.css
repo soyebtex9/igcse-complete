@@ -239,3 +239,12 @@ nav.side a.on{background:linear-gradient(92deg,#ede9fe,#fdf2f8);color:#6d28d9}
   .ring{width:46px;height:46px}
   .ring>span{width:35px;height:35px}
 }
+
+/* ===== Responsive audit fixes v3.2 (2026-12-29) ===== */
+html,body{overflow-x:clip}
+.subjmeta b{overflow-wrap:normal;word-break:normal;font-size:15.5px}
+.subject .dot{width:50px;height:50px;font-size:24px}
+.ring{width:48px;height:48px}
+.ring>span{width:37px;height:37px}
+.subjhead{gap:10px}
+@media(max-width:420px){.hero .chip{font-size:13.5px;padding:8px 12px}.xplabel{font-size:13.5px}}
