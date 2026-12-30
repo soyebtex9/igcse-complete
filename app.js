@@ -20,7 +20,7 @@ function loadSubject(slug){
   if(window.IGCSE_DATA&&window.IGCSE_DATA[slug])return Promise.resolve(window.IGCSE_DATA[slug]);
   if(loaded[slug])return loaded[slug];
   loaded[slug]=new Promise((res,rej)=>{
-    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261230b';
+    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261230c';
     sc.onload=()=>res(window.IGCSE_DATA[slug]);sc.onerror=()=>rej(new Error('Could not load '+slug));
     document.head.appendChild(sc);
   });
@@ -159,7 +159,7 @@ async function viewSubject(slug){
     +'<div><h2 style="margin:0">'+esc(s.name)+' <span class="tag grey">'+s.code+'</span></h2>'
     +'<span class="bn">'+codeLabel(s)+' · '+s.chapters.length+' chapters · '+s.qaTotal+' Q&amp;A · '+s.examTotal+' exam-style questions · '+done+' done</span></div></div>'
     +(data.intro?'<details style="margin-top:12px"><summary><b>About this book · বই সম্পর্কে</b></summary><div class="md">'+md(data.intro)+'</div></details>':'')
-    +'<p class="row" style="margin-top:14px"><a class="btn" href="#/practice/'+slug+'">🃏 Practice</a><a class="btn ghost" href="#/mock/'+slug+'">📝 Mock exam</a></p></div>'
+    +'<p class="row" style="margin-top:14px"><a class="btn" href="#/practice/'+slug+'">🃏 Practice</a><a class="btn ghost" href="#/mock/'+slug+'">📝 Mock exam</a><a class="btn ghost" href="#/guide/'+slug+'">🚀 Crash Course Guide</a></p></div>'
     +s.chapters.map(c=>'<div class="chrow '+(S.done[slug+':'+c.n]?'done':'')+'" onclick="location.hash=\'#/chapter/'+slug+'/'+c.n+'/book\'">'
       +'<div class="chnum">'+(S.done[slug+':'+c.n]?'✓':c.n)+'</div><div style="flex:1"><b>Chapter '+c.n+': '+esc(c.title)+'</b>'
       +'<br><span class="bn">Book · Notes · '+c.qa+' Q&amp;A · '+c.exam+' exam Qs</span>'
@@ -167,6 +167,16 @@ async function viewSubject(slug){
     +(slug==='ict-0417'?'<div class="card"><h3>💾 Practical source files · প্র্যাকটিক্যাল ফাইল</h3><p class="muted">Download these practice files for the ICT practical model tasks (database, spreadsheet, document).</p><p class="row"><a class="btn small" href="practice-files/ict-club-members.csv" download>⬇ Club members CSV</a><a class="btn small" href="practice-files/ict-shop-sales.csv" download>⬇ Shop sales CSV</a><a class="btn small" href="practice-files/ict-newsletter-text.txt" download>⬇ Newsletter text</a></p></div>':'')
     +'<div class="card"><h3>Exam-style topical set (2021–2025 topics)</h3><p class="muted">Original practice questions based on recurring topic types — not real past papers. Official papers are linked inside.</p>'
     +'<details><summary><b>Open full exam-style document</b></summary><div class="md">'+md(data.examDoc)+'</div></details></div>';
+}
+
+async function viewGuide(slug){
+  const s=bySlug[slug];if(!s){app.innerHTML='<div class="card empty">Subject not found.</div>';return;}
+  app.innerHTML='<p class="muted">Loading guide…</p>';
+  const data=await loadSubject(slug).catch(()=>null);
+  if(!data||!data.guide){app.innerHTML='<div class="card empty">Guide not available yet.</div>';return;}
+  app.innerHTML='<p><a href="#/subject/'+slug+'">← '+esc(s.name)+'</a></p>'
+    +'<div class="card"><h2>🚀 Crash Course Guide Book</h2><p class="bn">Important questions with full solutions · গুরুত্বপূর্ণ প্রশ্ন পূর্ণ সমাধানসহ — pass করার প্রস্তুতির জন্য।</p>'
+    +'<div class="md">'+md(data.guide)+'</div></div>';
 }
 async function viewChapter(slug,n,tab){
   const s=bySlug[slug];n=+n;tab=tab||'book';
@@ -620,6 +630,7 @@ function route(){
     case 'settings':viewOnboarding(true);break;
     case 'subjects':viewSubjects();break;
     case 'subject':viewSubject(parts[1]);break;
+    case 'guide':viewGuide(parts[1]);break;
     case 'chapter':viewChapter(parts[1],parts[2],parts[3]);break;
     case 'search':viewSearch();break;
     case 'practice':viewPractice(parts[1],parts[2]);break;
