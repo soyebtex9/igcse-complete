@@ -9,7 +9,9 @@ function load(){try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function fresh(){return{profile:null,done:{},weak:{},practice:{seen:0,known:0},mocks:[],modelResults:{},planMinutes:60};}
 if(!S)S=fresh();
-S.modelResults=S.modelResults||{};
+S.modelResults=S.modelResults||{};S.activity=S.activity||[];
+function touch(){const d=new Date().toISOString().slice(0,10);if(!S.activity.includes(d)){S.activity.push(d);S.activity=S.activity.slice(-90);}}
+function streak(){let n=0;const set=new Set(S.activity);let d=new Date();if(!set.has(d.toISOString().slice(0,10)))d.setDate(d.getDate()-1);while(set.has(d.toISOString().slice(0,10))){n++;d.setDate(d.getDate()-1);}return n;}
 const app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const md=s=>window.md2html(s||'');
@@ -18,7 +20,7 @@ function loadSubject(slug){
   if(window.IGCSE_DATA&&window.IGCSE_DATA[slug])return Promise.resolve(window.IGCSE_DATA[slug]);
   if(loaded[slug])return loaded[slug];
   loaded[slug]=new Promise((res,rej)=>{
-    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261229c';
+    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261230a';
     sc.onload=()=>res(window.IGCSE_DATA[slug]);sc.onerror=()=>rej(new Error('Could not load '+slug));
     document.head.appendChild(sc);
   });
@@ -33,6 +35,7 @@ function weakList(){return Object.keys(S.weak).filter(k=>S.weak[k]>0).sort((a,b)
 function chapterMeta(slug,n){const s=bySlug[slug];return s?s.chapters.find(c=>c.n===n):null;}
 const SUBJ_ICON={'english-esl-0510':'🗣️','bengali-3204':'🇧🇩','mathematics-0580':'➗','additional-mathematics-0606':'📐','physics-0625':'⚛️','chemistry-0620':'🧪','biology-0610':'🌿','ict-0417':'💻','business-studies-0450':'💼','economics-0455':'📊','accounting-0452':'🧮','bangladesh-studies-7094':'🏞️'};
 const subjIcon=slug=>SUBJ_ICON[slug]||'📘';
+function codeLabel(s){if(s.slug!=='business-studies-0450')return s.code;const y=S.profile?S.profile.year:2027;return y<=2026?'0450 (last exam 2026)':'0264 from 2027 · was 0450';}
 
 const NAV=[['#/','🏠','Home'],['#/subjects','📚','Subjects'],['#/practice','🃏','Practice'],['#/mock','📝','Mock'],['#/model','🧪','Tests'],['#/plan','🗓️','Plan'],['#/progress','📈','Progress'],['#/resources','🔗','Resources']];
 function renderNav(){
@@ -43,6 +46,7 @@ function renderNav(){
   document.getElementById('sideNav').innerHTML=NAV.map(n=>'<a href="'+n[0]+'" class="'+(h===n[0]||(n[0]!=='#/'&&h.startsWith(n[0]))?'on':'')+'">'+n[1]+' '+n[2]+'</a>').join('')
     +'<a href="#/settings">⚙️ Settings</a>';
 }
+let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;const b=document.getElementById('installBtn');if(b)b.hidden=false;});
 document.getElementById('searchBtn').onclick=()=>{location.hash='#/search';};
 
 /* ---------- Onboarding / Settings ---------- */
@@ -101,7 +105,8 @@ function viewHome(){
     +'<div class="xpsub">'+(done>=tot&&tot?'🎉 সব chapter শেষ! তুমি সত্যিকারের champion!':'⭐ আর '+(5-xpInLevel)+'টা chapter শেষ করলেই Level '+(level+1)+'!')+'</div></div>'
     +'<div class="chips"><span class="chip">⏳ <b>'+(days===null?'—':days)+'</b> days to exam · পরীক্ষার বাকি</span>'
     +'<span class="chip">🎴 <b>'+S.practice.known+'/'+S.practice.seen+'</b> cards known</span>'
-    +'<span class="chip">🧪 <b>'+Object.keys(S.modelResults).length+'</b> model tests tried</span></div></div>'
+    +'<span class="chip">🧪 <b>'+Object.keys(S.modelResults).length+'</b> model tests tried</span>'
+    +(streak()?'<span class="chip">🔥 <b>'+streak()+'</b> day streak · ধারাবাহিক পড়া</span>':'')+'</div></div>'
     +(target?'<div class="card continue"><h3>▶️ Continue where you left off · যেখানে থেমেছিলে</h3>'
       +'<p style="font-size:17px;margin:6px 0"><b>'+subjIcon(target.slug)+' '+esc(bySlug[target.slug].name)+' — Chapter '+target.n+': '+esc(chapterMeta(target.slug,target.n).title)+'</b></p>'
       +'<p class="muted" style="margin:4px 0 12px">'+esc(target.why)+'</p>'
@@ -120,15 +125,17 @@ function viewHome(){
     +'</div>'
     +'<h3 class="secttl">📚 My subjects <span class="bn">· আমার বিষয় — tap one to open</span></h3>'
     +'<div class="grid">'+ordered.map(s=>subjectCard(s)).join('')+'</div>'
+    +'<p style="text-align:center;margin-top:16px"><button class="btn" id="installBtn" hidden>📲 Install app on this device · ফোনে বসাও</button></p>'
     +'<p class="bn" style="text-align:center;margin-top:16px">পড়লেই progress বাড়বে ⭐ · Exam: '+(S.profile.session==='may'?'May/June':'Oct/Nov')+' '+S.profile.year+' · <a href="#/settings">⚙️ Settings</a></p>';
 }
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='installBtn'&&installPrompt){installPrompt.prompt();installPrompt=null;e.target.hidden=true;}});
 function subjectCard(s,extra){
   const done=s.chapters.filter(c=>S.done[s.slug+':'+c.n]).length;
   const pct=s.chapters.length?Math.round(done/s.chapters.length*100):0;
   return '<div class="card subject" style="--sc:'+s.colour+'" onclick="location.hash=\'#/subject/'+s.slug+'\'"><div class="subjband"></div><div class="subjhead">'
     +'<div class="dot">'+subjIcon(s.slug)+'</div>'
     +'<div class="subjmeta"><b>'+esc(s.name)+'</b><span class="bn">'
-    +s.code+' · '+s.chapters.length+' chapters'+(s.compulsory?' · ⭐ compulsory':'')+'</span></div>'
+     +codeLabel(s)+' · '+s.chapters.length+' chapters'+(s.compulsory?' · ⭐ compulsory':'')+'</span></div>'
     +'<div class="ring" style="background:conic-gradient('+s.colour+' '+pct+'%,#e6edf9 0)"><span>'+pct+'%</span></div></div>'
     +'<div class="bar"><i style="width:'+pct+'%"></i></div><span class="bn subjfoot">'+done+'/'+s.chapters.length+' chapters done · '+s.qaTotal+' Q&amp;A · tap to open ›</span>'
     +(extra||'')+'</div>';
@@ -150,13 +157,14 @@ async function viewSubject(slug){
   app.innerHTML='<p><a href="#/subjects">← Subjects</a></p>'
     +'<div class="card" style="--sc:'+s.colour+'"><div class="subjhead"><div class="dot" style="background:'+s.colour+'">'+subjIcon(slug)+'</div>'
     +'<div><h2 style="margin:0">'+esc(s.name)+' <span class="tag grey">'+s.code+'</span></h2>'
-    +'<span class="bn">'+s.chapters.length+' chapters · '+s.qaTotal+' Q&amp;A · '+s.examTotal+' exam-style questions · '+done+' done</span></div></div>'
+    +'<span class="bn">'+codeLabel(s)+' · '+s.chapters.length+' chapters · '+s.qaTotal+' Q&amp;A · '+s.examTotal+' exam-style questions · '+done+' done</span></div></div>'
     +(data.intro?'<details style="margin-top:12px"><summary><b>About this book · বই সম্পর্কে</b></summary><div class="md">'+md(data.intro)+'</div></details>':'')
     +'<p class="row" style="margin-top:14px"><a class="btn" href="#/practice/'+slug+'">🃏 Practice</a><a class="btn ghost" href="#/mock/'+slug+'">📝 Mock exam</a></p></div>'
     +s.chapters.map(c=>'<div class="chrow '+(S.done[slug+':'+c.n]?'done':'')+'" onclick="location.hash=\'#/chapter/'+slug+'/'+c.n+'/book\'">'
       +'<div class="chnum">'+(S.done[slug+':'+c.n]?'✓':c.n)+'</div><div style="flex:1"><b>Chapter '+c.n+': '+esc(c.title)+'</b>'
       +'<br><span class="bn">Book · Notes · '+c.qa+' Q&amp;A · '+c.exam+' exam Qs</span>'
       +(S.weak[slug+':'+c.n]?'<span class="tag red">weak ×'+S.weak[slug+':'+c.n]+'</span>':'')+'</div><span>›</span></div>').join('')
+    +(slug==='ict-0417'?'<div class="card"><h3>💾 Practical source files · প্র্যাকটিক্যাল ফাইল</h3><p class="muted">Download these practice files for the ICT practical model tasks (database, spreadsheet, document).</p><p class="row"><a class="btn small" href="practice-files/ict-club-members.csv" download>⬇ Club members CSV</a><a class="btn small" href="practice-files/ict-shop-sales.csv" download>⬇ Shop sales CSV</a><a class="btn small" href="practice-files/ict-newsletter-text.txt" download>⬇ Newsletter text</a></p></div>':'')
     +'<div class="card"><h3>Exam-style topical set (2021–2025 topics)</h3><p class="muted">Original practice questions based on recurring topic types — not real past papers. Official papers are linked inside.</p>'
     +'<details><summary><b>Open full exam-style document</b></summary><div class="md">'+md(data.examDoc)+'</div></details></div>';
 }
@@ -170,7 +178,7 @@ async function viewChapter(slug,n,tab){
   const vids=ch.tutorials||[];
   const tabs=[['book','📖 Book'],['notes','🗒️ Notes'],['qa','❓ Q&A ('+ch.qa.length+')'],['exam','📝 Exam ('+ch.exam.length+')'],['video','▶️ Video'+(vids.length?' ('+vids.length+')':'')]];
   let body='';
-  if(tab==='book')body='<div class="md">'+md(ch.book)+'</div>';
+  if(tab==='book'){const dg=(window.IGCSE_DIAGRAMS||{})[slug+':'+n];body=(dg?'<div class="diagram"><h3>🖼️ Diagram · ছবিতে বোঝো</h3>'+dg[1]+'<p class="bn">'+esc(dg[0])+'</p></div>':'')+'<div class="md">'+md(ch.book)+'</div>';}
   else if(tab==='notes')body='<div class="md">'+md(ch.notes)+'</div>'+(ch.concepts?'<hr><h3>Key concepts &amp; terms</h3><div class="md">'+md(ch.concepts)+'</div>':'');
   else if(tab==='qa')body=ch.qa.length?ch.qa.map((it,i)=>qaCard(it,i)).join(''):'<div class="empty">No Q&amp;A parsed for this chapter yet.</div>';
   else if(tab==='video')body=vids.length?'<p class="muted">YouTube tutorial for this chapter · এই অধ্যায়ের ভিডিও টিউটোরিয়াল (internet লাগবে)</p>'+vids.map(v=>'<div class="qa"><a href="https://www.youtube.com/watch?v='+encodeURIComponent(v.id)+'" target="_blank" rel="noopener"><img src="https://img.youtube.com/vi/'+encodeURIComponent(v.id)+'/hqdefault.jpg" alt="" style="width:100%;max-width:480px;border-radius:10px;display:block" loading="lazy" onerror="this.style.display=\'none\'"></a><p><b>'+esc(v.title)+'</b><br><span class="muted">'+esc(v.channel)+' · YouTube</span></p><a class="btn" href="https://www.youtube.com/watch?v='+encodeURIComponent(v.id)+'" target="_blank" rel="noopener">▶️ Watch on YouTube · ভিডিও দেখো</a></div>').join(''):'<div class="empty">No verified video tutorial found for this chapter yet. · এই অধ্যায়ের যাচাই করা ভিডিও এখনো পাওয়া যায়নি।</div>';
@@ -185,7 +193,7 @@ async function viewChapter(slug,n,tab){
     +(n>1?'<a class="btn ghost" href="#/chapter/'+slug+'/'+(n-1)+'/'+tab+'">← Chapter '+(n-1)+'</a>':'<span></span>')
     +(n<s.chapters.length?'<a class="btn ghost" href="#/chapter/'+slug+'/'+(n+1)+'/'+tab+'">Chapter '+(n+1)+' →</a>':'<span></span>')
     +'</div>';
-  document.getElementById('doneBtn').onclick=()=>{S.done[key]=!S.done[key];if(!S.done[key])delete S.done[key];save();viewChapter(slug,n,tab);};
+  document.getElementById('doneBtn').onclick=()=>{touch();S.done[key]=!S.done[key];if(!S.done[key])delete S.done[key];save();viewChapter(slug,n,tab);};
   bindReveal();
 }
 function qaCard(it,i){
@@ -281,7 +289,7 @@ function showCard(){
 }
 function answerCard(known){
   const st=practiceState,c=st.cards[st.i];
-  st.seen++;S.practice.seen++;
+  touch();st.seen++;S.practice.seen++;
   if(known){st.known++;S.practice.known++;}
   else{
     const key=c.slug+':'+c.n;S.weak[key]=(S.weak[key]||0)+1;
@@ -342,7 +350,7 @@ function submitMock(){
   document.getElementById('mFinish').onclick=()=>{
     if(Object.keys(st.marks).length<st.qs.length){document.getElementById('mWarn').textContent='Mark every question first ('+Object.keys(st.marks).length+'/'+st.qs.length+' done).';return;}
     const score=Object.values(st.marks).reduce((a,b)=>a+b,0);
-    S.mocks.push({slug:st.slug,score,total:st.qs.length,date:new Date().toISOString().slice(0,10)});
+    touch();S.mocks.push({slug:st.slug,score,total:st.qs.length,date:new Date().toISOString().slice(0,10)});
     st.qs.forEach((q,i)=>{if(st.marks[i]===0){const k=st.slug+':'+q.n;S.weak[k]=(S.weak[k]||0)+1;}});
     save();
     area.innerHTML='<div class="card empty"><div class="bigpct">'+score+' / '+st.qs.length+'</div>'
@@ -401,12 +409,21 @@ async function viewModel(slug,kind,num){
 function startModelTest(slug,kind,num,test){
   modelState={slug,kind,num,test,answers:{},mcq:{},marks:{},ends:Date.now()+test.time*60000,submitted:false};
   const st=modelState;
+  const isListening=slug==='english-esl-0510'&&/listening/i.test(test.title+' '+(test.preamble||''));
+  const transcripts=[];
+  if(isListening){const src=(test.preamble||'')+'\n'+test.questions.map(q=>q.q).join('\n');
+    const re=/[\u201C"]([^\u201D"]{15,})[\u201D"]/g;let m;while((m=re.exec(src)))transcripts.push(m[1]);}
   app.innerHTML='<p><a href="#/model/'+slug+'">← '+esc(bySlug[slug].name)+' model tests</a></p>'
     +'<h2>'+esc(test.title)+'</h2>'
     +'<div class="card"><div class="row"><div class="timer" id="mtTimer"></div>'
     +'<span class="bn">'+test.questions.length+' questions · '+test.totalMarks+' marks · '+test.time+' minutes · answers hidden until submit</span>'
     +'<button class="btn warn" id="mtSubmit">Submit · জমা দাও</button></div></div>'
-    +(test.preamble?'<div class="card md">'+md(test.preamble)+'</div>':'')
+    +(isListening?'<div class="card"><h3 style="margin-top:0">🔊 Listening audio · শুনে উত্তর দাও</h3>'
+      +'<p class="muted">Press play and listen twice, like the real exam. Do not read the transcript until you submit. '
+      +'আসল পরীক্ষার মতো দুইবার শোনো।</p><p class="row"><button class="btn" id="ttsPlay">▶️ Play recordings</button>'
+      +'<button class="btn ghost" id="ttsStop">⏹ Stop</button></p><p class="bn" id="ttsMsg"></p>'
+      +(test.preamble?'<details><summary><b>Transcript (only for checking after)</b></summary><div class="md">'+md(test.preamble)+'</div></details>':'')+'</div>'
+      :(test.preamble?'<div class="card md">'+md(test.preamble)+'</div>':''))
     +test.questions.map((q,i)=>{
       let input='';
       if(q.options&&q.options.length){
@@ -427,8 +444,26 @@ function startModelTest(slug,kind,num,test){
     if(left<=0){clearInterval(modelTimer);submitModelTest();}};
   tick();clearInterval(modelTimer);modelTimer=setInterval(tick,1000);
   document.getElementById('mtSubmit').onclick=document.getElementById('mtSubmit2').onclick=()=>{clearInterval(modelTimer);submitModelTest();};
+  const tp=document.getElementById('ttsPlay');
+  if(tp)tp.onclick=()=>{
+    const msg=document.getElementById('ttsMsg');
+    if(!('speechSynthesis' in window)){msg.textContent='⚠️ This device/browser has no text-to-speech voice. Ask a teacher or partner to read the transcript aloud twice.';return;}
+    if(!transcripts.length){msg.textContent='No transcript text found to read.';return;}
+    speechSynthesis.cancel();
+    const voice=speechSynthesis.getVoices().find(v=>/^en[-_]GB/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));
+    let count=0;
+    const speakAll=()=>{count++;msg.textContent='🔊 Playing… hearing '+count+' of 2';
+      transcripts.forEach(t=>{const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=0.92;if(voice)u.voice=voice;speechSynthesis.speak(u);});
+      const end=new SpeechSynthesisUtterance('End of hearing '+count+'.');end.lang='en-GB';
+      end.onend=()=>{if(count<2)setTimeout(speakAll,1500);else msg.textContent='✅ Finished both hearings. Now answer the questions.';};
+      speechSynthesis.speak(end);};
+    speakAll();
+  };
+  const ts=document.getElementById('ttsStop');
+  if(ts)ts.onclick=()=>{if('speechSynthesis' in window)speechSynthesis.cancel();const m2=document.getElementById('ttsMsg');if(m2)m2.textContent='⏹ Stopped.';};
 }
 function submitModelTest(){
+  if('speechSynthesis' in window)speechSynthesis.cancel();
   const st=modelState;if(!st||st.submitted)return;st.submitted=true;
   const test=st.test;
   let mcqScore=0,mcqTotal=0;
@@ -471,7 +506,7 @@ function submitModelTest(){
     const score=Math.round(Object.values(st.marks).reduce((a,b)=>a+b,0)*2)/2;
     const key=st.slug+':'+st.kind+':'+st.num;
     const prev=S.modelResults[key];
-    S.modelResults[key]={score:prev?Math.max(prev.score,score):score,last:score,total:test.totalMarks,
+    touch();S.modelResults[key]={score:prev?Math.max(prev.score,score):score,last:score,total:test.totalMarks,
       attempts:(prev?prev.attempts:0)+1,date:new Date().toISOString().slice(0,10)};
     if(st.kind==='chapter'&&score<test.totalMarks*0.5){
       const wk=st.slug+':'+st.num;S.weak[wk]=(S.weak[wk]||0)+1;
@@ -550,6 +585,9 @@ function viewProgress(){
 function viewResources(){
   const links=[
     ['Cambridge official past papers','Use each subject\'s official Cambridge page for genuine past papers, mark schemes and specimen papers. Links are inside every subject\'s exam-style document in this app.','https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-mathematics-0580/past-papers/'],
+    ['Cambridge ESL 0510 past papers','Official Cambridge past papers, mark schemes and specimen papers for English as a Second Language.','https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-english-second-language-oral-endorsement-0510/past-papers/'],
+    ['Cambridge Accounting 0452 past papers','Official Cambridge past papers and mark schemes for Accounting.','https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-accounting-0452/past-papers/'],
+    ['Cambridge ICT 0417 past papers','Official Cambridge past papers and mark schemes for ICT.','https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-information-and-communication-technology-0417/past-papers/'],
     ['Our Drive library (PDFs)','Complete books, chapter notes, Q&A and exam-style PDFs for all 12 subjects, plus collected notes.','https://drive.google.com/drive/folders/1grC4sGrBuKnm5vUKIwSSvtXOQfeZU1JY'],
     ['Shawon Notes — Bangla','Cambridge O Level Bengali past papers 2014–2025 (Paper 1 & 2 with mark schemes).','https://www.shawonnotes.com/gcse/past-papers/bangla/'],
     ['r/IGCSE Resources','Community subject pages with notes and topical resources.','https://sites.google.com/view/igcseresources/igcseo-level-resources?authuser=0'],

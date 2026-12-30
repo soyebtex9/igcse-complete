@@ -248,3 +248,9 @@ html,body{overflow-x:clip}
 .ring>span{width:37px;height:37px}
 .subjhead{gap:10px}
 @media(max-width:420px){.hero .chip{font-size:13.5px;padding:8px 12px}.xplabel{font-size:13.5px}}
+
+/* ===== Improvement round 2026-12-30: diagrams ===== */
+.diagram{background:#fff;border:2px solid #e9d5ff;border-radius:18px;padding:14px;margin:0 0 16px}
+.diagram h3{margin:0 0 8px}
+.diagram svg{max-width:520px;margin:0 auto}
+@media(prefers-color-scheme:dark){.diagram{background:#f8fafc}}
