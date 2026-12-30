@@ -1,0 +1,20 @@
+GREENFIELD SCHOOL NEWSLETTER
+Term 2, 2026-27
+
+SCIENCE FAIR SUCCESS
+Our Class 10 students won three prizes at the district science fair. The winning project showed how rainwater can be filtered using sand, gravel and charcoal. Visitors praised the clear display boards and confident explanations.
+
+NEW LIBRARY BOOKS
+The library has received 240 new books, including IGCSE revision guides, storybooks in Bangla and English, and atlases. Students may borrow two books at a time for fourteen days. Please return books on time so others can read them.
+
+SPORTS DAY ANNOUNCEMENT
+Annual Sports Day will be held on the school field. Events include the 100 metre race, long jump, relay race and tug of war. House captains should submit team lists to the games teacher by Thursday.
+
+EVENTS TABLE DATA (make this into a table)
+Event | Date | Venue
+Science Fair | 12 January | Main Hall
+Sports Day | 26 January | School Field
+Book Fair | 9 February | Library
+Parents Meeting | 23 February | Auditorium
+
+[Insert a photo of the science fair here. Caption: Students explaining the rainwater filter.]
