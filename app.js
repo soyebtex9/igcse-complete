@@ -20,7 +20,7 @@ function loadSubject(slug){
   if(window.IGCSE_DATA&&window.IGCSE_DATA[slug])return Promise.resolve(window.IGCSE_DATA[slug]);
   if(loaded[slug])return loaded[slug];
   loaded[slug]=new Promise((res,rej)=>{
-    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261230c';
+    const sc=document.createElement('script');sc.src='data/'+slug+'.js?v=20261230d';
     sc.onload=()=>res(window.IGCSE_DATA[slug]);sc.onerror=()=>rej(new Error('Could not load '+slug));
     document.head.appendChild(sc);
   });
